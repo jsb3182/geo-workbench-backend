@@ -54,12 +54,13 @@ class Storage {
         }
         url=configured;
         if (url.startsWith("jdbc:postgresql:")) {
-            credentials.setProperty("user",env.getProperty("DB_USER","postgres"));
+            credentials.setProperty("user",env.getRequiredProperty("DB_USER"));
+            credentials.setProperty("currentSchema","public,extensions");
             credentials.setProperty("password",env.getProperty("DB_PASSWORD",""));
             credentials.setProperty("connectTimeout","5");
             credentials.setProperty("socketTimeout","15");
         }
-        if (!url.isBlank()) try(var c=open();var stmt=c.createStatement()) {
+        if (url.startsWith("jdbc:sqlite:")) try(var c=open();var stmt=c.createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS geo_events(id text PRIMARY KEY, kind text NOT NULL, body text NOT NULL, created_at timestamp DEFAULT CURRENT_TIMESTAMP)");
         }
         String dsn=env.getProperty("SENTRY_DSN","");

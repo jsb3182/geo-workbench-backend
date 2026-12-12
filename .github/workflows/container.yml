@@ -1,0 +1,76 @@
+name: 백엔드 컨테이너 검증과 게시
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - pom.xml
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/container.yml
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: backend-container
+  cancel-in-progress: true
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/jsb3182/geo-workbench-backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 이미지 빌드와 단위 테스트
+        run: |
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+      - name: 독립된 PostGIS와 웹 프로필 검사
+        run: |
+          set -euo pipefail
+          docker network create --internal verify
+          export POSTGRES_PASSWORD="$(openssl rand -hex 20)"
+          export DB_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$DB_PASSWORD"
+          docker run -d --name spatial --network verify -e POSTGRES_PASSWORD postgis/postgis:17-3.5
+          db() { docker exec -i spatial psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          for n in {1..60}; do
+            if docker exec spatial pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          db -c "CREATE ROLE anon; CREATE ROLE authenticated; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;"
+          db < src/main/resources/postgis.sql
+          db < src/main/resources/postgis.sql
+          db -c "CREATE ROLE geo_test LOGIN PASSWORD '$DB_PASSWORD' IN ROLE geo_workbench_api;"
+          db -c "INSERT INTO public.geo_features(geom) VALUES (ST_MakeEnvelope(200010.03,600000,200020,600010,5186));"
+          db -c "SELECT 1 / (NOT has_table_privilege('anon','public.geo_features','SELECT') AND NOT has_table_privilege('authenticated','public.geo_events','SELECT'))::int;"
+          docker run -d --name api --network verify -e DB_PASSWORD -e DB_USER=geo_test \
+            -e DB_URL=jdbc:postgresql://spatial:5432/postgres "$IMAGE:$GITHUB_SHA"
+          call_api() { docker run --rm --network verify curlimages/curl:8.12.1 -fsS --max-time 15 "$@"; }
+          docker pull -q curlimages/curl:8.12.1
+          call_api --retry 10 --retry-connrefused --retry-delay 2 http://api:8080/api/health | jq -e '.database and .profile=="web"'
+          call_api -H 'Content-Type: application/json' -d '{"message":"test"}' http://api:8080/api/reviews | jq -e '.id | length == 36'
+          call_api -H 'Content-Type: application/json' \
+            -d '{"target":{"type":"Polygon","coordinates":[[[200000,600000],[200010,600000],[200010,600010],[200000,600010],[200000,600000]]]},"postgis":true}' \
+            http://api:8080/api/snap | jq -e '(.references | length) == 1 and .afterArea > .beforeArea'
+          test "$(db -Atc "SELECT count(*) FROM geo_events WHERE kind='/api/reviews'")" = 1
+      - name: 실패 원인 확인
+        if: failure()
+        run: docker logs --tail 50 api || true
+      - name: 임시 컨테이너 정리
+        if: always()
+        run: |
+          docker rm -f api spatial >/dev/null 2>&1 || true
+          docker network rm verify >/dev/null 2>&1 || true
+      - name: 검증된 이미지 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker logout ghcr.io

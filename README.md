@@ -32,3 +32,15 @@ JDK 17과 Maven 3.9에서 `mvn -q test`, `mvn -q package`, `java -jar target/geo
 ## 위치 브리핑
 
 `POST /api/brief`는 lon, lat, zoom, selected_pnu, bbox, demo만 근거로 사용한다. 기본값은 로컬 Ollama의 http://127.0.0.1:11434/v1 과 qwen3:8b다. LLM_URL, LLM_MODEL, LLM_API_KEY를 지정할 수 있다. 루프백 외부는 운영자가 국내 처리와 로그 보관 위치를 확인한 HTTPS 서비스에서만 LLM_REGION=KR로 설정한다. 연결 실패 시 좌표 기반 결과로 전환한다. AI 출력은 원자료와 대조한다.
+
+## Supabase 서울 DB 권한 설정
+
+운영자 권한으로 전용 프로젝트의 SQL 편집기에서 [postgis.sql](src/main/resources/postgis.sql)을 실행한다. PostGIS는 public 또는 extensions 스키마에 있어야 한다. 기존 테이블을 삭제하지 않으며 여러 번 실행할 수 있다. [Supabase 행 보안 지침](https://supabase.com/docs/guides/database/postgres/row-level-security)에 따라 두 테이블의 행 수준 보안을 켜고 anon, authenticated의 직접 권한을 제거한다.
+
+서버 전용 일반 로그인 역할을 별도로 만들고 `GRANT geo_workbench_api TO 서버로그인역할;`에서 실제 역할명을 사용한다. 로그인 역할은 소유자, 관리자, BYPASSRLS 권한이 없어야 한다. 비밀번호를 소스나 SQL 기록에 넣지 않는다. 서버는 geo_features 조회와 geo_events의 검수·신고 추가만 수행한다. 데이터 적재는 별도의 관리 작업이다.
+
+DB_USER는 해당 로그인 역할, DB_PASSWORD는 서버 비밀 설정, DB_URL은 Supabase의 서울 PostgreSQL 연결 주소를 JDBC 형식으로 사용한다. 인증서 검증을 위해 sslmode=verify-full과 신뢰 루트 인증서 경로를 적용한다. API 상태 확인 뒤 합성 필지 조회와 검수 기록 저장을 별도로 확인한다. 상태 확인은 SELECT 1만 검사한다.
+
+## 배포 이미지
+
+[컨테이너 워크플로](https://github.com/jsb3182/geo-workbench-backend/actions/workflows/container.yml)는 백엔드 소스 변경 시 격리된 빈 PostGIS에서 권한, 상태 조회, 검수 저장, 근접 경계 조회를 검사한다. 성공 시 `ghcr.io/jsb3182/geo-workbench-backend:<전체 커밋 SHA>`로 게시한다. 배포할 때 검증한 버전의 다이제스트를 지정한다. 패키지 읽기 권한이 필요한 경우 서버에 해당 패키지의 읽기 전용 권한을 부여한다. 이미지 자체에 DB 비밀값이나 공간 데이터는 없다.
