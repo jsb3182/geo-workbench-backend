@@ -19,9 +19,17 @@ class Briefing {
         model=env.getProperty("LLM_MODEL","qwen3:8b");
         token=env.getProperty("LLM_API_KEY","");
         URI url=URI.create(base);
-        check(Set.of("127.0.0.1","localhost","[::1]").contains(url.getHost()) ||
-            ("https".equals(url.getScheme()) && "KR".equals(env.getProperty("LLM_REGION"))),
-            "국내 추론 서버만 허용합니다.");
+        String host=Objects.toString(url.getHost(),"");
+        boolean allowed;
+        if ("host.docker.internal".equalsIgnoreCase(host)) {
+            // Compose의 host-gateway에 연결된 로컬 Ollama만 허용한다.
+            allowed="true".equals(env.getProperty("LLM_ALLOW_DOCKER_HOST"))
+                && "http://host.docker.internal:11434/v1".equals(base);
+        } else {
+            allowed=Set.of("127.0.0.1","localhost","[::1]").contains(host)
+                || ("https".equals(url.getScheme()) && "KR".equals(env.getProperty("LLM_REGION")));
+        }
+        check(allowed,"국내 추론 서버만 허용합니다.");
     }
 
     @PostMapping("/api/brief")

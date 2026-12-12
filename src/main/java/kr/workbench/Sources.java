@@ -64,8 +64,12 @@ final class Sources implements GeocoderPort {
         var refined=rsp.path("refined");
         var s=refined.path("structure");
         check(p.hasNonNull("x") && p.hasNonNull("y"),"일치하는 주소가 없습니다.");
-        return point("브이월드",refined.path("text").asText(q),s.path("level4LC").asText(),s.path("level4AC").asText(),
-            p.path("x").asDouble(Double.NaN),p.path("y").asDouble(Double.NaN));
+        String code=s.path("level4LC").asText();
+        boolean hasPnu=code.matches("[0-9]{19}");
+        var result=point("브이월드",refined.path("text").asText(q),hasPnu?code.substring(0,10):code,
+            s.path("level4AC").asText(),p.path("x").asDouble(Double.NaN),p.path("y").asDouble(Double.NaN));
+        if (hasPnu) result.put("pnu",code);
+        return result;
     }
     public ObjectNode reverse(double lon,double lat,String key) throws Exception {
         xy(4326,4326,lon,lat);

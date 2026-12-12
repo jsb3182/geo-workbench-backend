@@ -5,16 +5,19 @@ import java.util.regex.Pattern;
 
 final class Parcels {
     private static final Pattern LOT = Pattern.compile(
-        "^(?:[가-힣]+\\s+)*(?:(산)?\\s*(\\d{1,4})(?:-(\\d{1,4}))?|-(\\d{1,4}))(?:~+(\\d{1,4}))?(?:번지)?(?:\\s+[^0-9~\\-].*)?$");
+        "^(?:(?!산\\s)[가-힣]+\\s+)*(?:(산)?\\s*(\\d{1,4})(?:-(\\d{1,4}))?|-(\\d{1,4}))(?:~+(\\d{1,4}))?"
+        + "(?:번지)?(?:\\s+(?!산(?:\\s|\\d|$))[가-힣A-Za-z(（\\[][^~]*)?$");
 
     static List<String> parse(String district, String text, int limit) {
         if (!district.matches("[0-9]{10}")) throw new IllegalArgumentException("법정동 코드 10자리가 필요합니다.");
         var ids = new LinkedHashSet<String>();
         int main = 0, kind = 1, count = 0;
-        for (String part : text.replace('～','~').replaceAll("\\s*([-~])\\s*", "$1").split("[,;\\r\\n]+")) {
+        // 줄바꿈 다음의 생략 부번이 이전 지번에 붙지 않게 먼저 분리한다.
+        for (String part : text.replace('～','~').split("[,;\\r\\n]+")) {
             if (part.isBlank()) continue;
-            var m = LOT.matcher(part.trim());
-            if (!m.matches()) throw new IllegalArgumentException("지번 형식을 확인하세요.");
+            String lot = part.trim().replaceAll("\\s*([-~])\\s*", "$1");
+            var m = LOT.matcher(lot);
+            if (!m.matches() || lot.endsWith("-")) throw new IllegalArgumentException("지번 형식을 확인하세요.");
             boolean omitted = m.group(4) != null;
             if (!omitted) {
                 kind = m.group(1) == null ? 1 : 2;

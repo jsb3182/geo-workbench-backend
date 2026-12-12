@@ -33,8 +33,8 @@ class IntegrationTest {
                     {"success":true,"PNU":"1234567890100010000","address":"가상동 1"}
                     """;
                 case "/req/address" -> """
-                    {"response":{"status":"OK","refined":{"text":"새주소","structure":{"level4LC":"1234567890"}},"result":{"point":{"x":"127","y":"38"}}}}
-                    """;
+                    {"response":{"status":"OK","refined":{"text":"새주소","structure":{"level4LC":"%s"}},"result":{"point":{"x":"127","y":"38"}}}}
+                    """.formatted(query.contains("type=PARCEL")?"1234567890100010000":"1234567890");
                 default -> """
                     {"response":{"status":"OK","record":{"total":"2"},"result":{"featureCollection":{"features":[{"type":"Feature","properties":{"pnu":"%s"},"geometry":{"type":"Point","coordinates":[127,38]}}]}}}}
                     """.formatted(query.contains("page=2")?"2":"1");
@@ -56,6 +56,15 @@ class IntegrationTest {
         assertEquals("새주소",sources.forward("실패","ROAD","test").path("address").asText());
         assertEquals("가상동 1",sources.reverse(127,38,"").path("address").asText());
         assertEquals(4,requests);
+    }
+
+    @Test void 브이월드법정동코드와필지식별자분리() throws Exception {
+        var parcel = sources.forward("실패 가상동 1","PARCEL","test");
+        assertEquals("1234567890",parcel.path("legalCode").asText());
+        assertEquals("1234567890100010000",parcel.path("pnu").asText());
+        var road = sources.forward("실패 가상로 1","ROAD","test");
+        assertEquals("1234567890",road.path("legalCode").asText());
+        assertFalse(road.has("pnu"));
     }
 
     @Test void 페이징과파일출력() throws Exception {

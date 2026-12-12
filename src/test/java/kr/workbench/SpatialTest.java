@@ -15,6 +15,18 @@ class SpatialTest {
             assertThrows(IllegalArgumentException.class, () -> Parcels.parse("1234567890",s,1000), s);
     }
 
+    @Test void 산표기와줄바꿈부번() {
+        var ids = Parcels.parse("1234567890", "가상동 산 1 - 6번지 가상빌딩 3층\r\n-7\n4-1\n-3", 1000);
+        assertEquals(List.of("1234567890200010006", "1234567890200010007",
+            "1234567890100040001", "1234567890100040003"), ids);
+    }
+
+    @Test void 잘못된끝입력과건수한도() {
+        for (var s : List.of("4-1 산", "4-1  5-3", "4-1 ?", "4-1 ~", "4-1 가상빌딩 -", "1~1000,1"))
+            assertThrows(IllegalArgumentException.class, () -> Parcels.parse("1234567890", s, 1000), s);
+        assertEquals(999, Parcels.parse("1234567890", "4-1~999, -999", 1000).size());
+    }
+
     @Test void 좌표원점과왕복() throws Exception {
         double[] p = Spatial.xy(4326,5186,127,38);
         assertArrayEquals(new double[]{200000,600000},p,0.01);
