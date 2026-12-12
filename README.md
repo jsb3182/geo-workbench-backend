@@ -28,3 +28,7 @@ JDK 17과 Maven 3.9에서 `mvn -q test`, `mvn -q package`, `java -jar target/geo
 |/reviews, /feedback|검수 및 오답 신고 객체 저장|
 
 공간 통합 테스트는 초기화한 별도 로컬 PostGIS에 PG_TEST_URL, PGPASSWORD를 지정한다. 합성 도형 2개를 삽입하므로 운영 DB를 사용하지 않는다.
+
+## 위치 브리핑
+
+`POST /api/brief`는 lon, lat, zoom, selected_pnu, bbox, demo만 근거로 사용한다. 기본값은 로컬 Ollama의 http://127.0.0.1:11434/v1 과 qwen3:8b다. LLM_URL, LLM_MODEL, LLM_API_KEY를 지정할 수 있다. 루프백 외부는 운영자가 국내 처리와 로그 보관 위치를 확인한 HTTPS 서비스에서만 LLM_REGION=KR로 설정한다. 연결 실패 시 좌표 기반 결과로 전환한다. AI 출력은 원자료와 대조한다.

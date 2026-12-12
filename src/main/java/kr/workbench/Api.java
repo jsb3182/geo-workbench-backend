@@ -34,7 +34,17 @@ class Api {
         return supplied==null || supplied.isBlank()?env.getProperty("VWORLD_KEY",""):supplied.trim();
     }
     @GetMapping("/health") Map<String,Object> health() throws Exception {
-        return Map.of("database",db.health(),"profile",db.local?"local":"web");
+        boolean sidecar=false;
+        if (db.local) {
+            try {
+                var url=java.net.URI.create(env.getProperty("GEOCODER_KR_URL","http://127.0.0.1:4002")+"/").toURL();
+                var probe=(java.net.HttpURLConnection)url.openConnection();
+                probe.setConnectTimeout(500); probe.setReadTimeout(800);
+                probe.setInstanceFollowRedirects(false);
+                try { sidecar=probe.getResponseCode()==200; } finally { probe.disconnect(); }
+            } catch (IOException | IllegalArgumentException ignored) { /* 브이월드 대체 경로를 사용한다. */ }
+        }
+        return Map.of("database",db.health(),"profile",db.local?"local":"web","sidecar",sidecar);
     }
     @GetMapping("/tiles/{z}/{x}/{y}.pbf")
     ResponseEntity<byte[]> tile(@PathVariable int z,@PathVariable int x,@PathVariable int y) throws Exception {
