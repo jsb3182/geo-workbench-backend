@@ -1,0 +1,30 @@
+# geo-workbench 공간정보 API
+
+JDK 17과 Maven 3.9에서 `mvn -q test`, `mvn -q package`, `java -jar target/geo-workbench.jar` 순서로 실행한다. [eGovFrame Boot](https://github.com/eGovFramework) 5.0.1 부모 POM과 [GeoTools](https://docs.geotools.org/) 34.4를 사용한다. 지도 화면은 데스크톱 통합 빌드에서 포함된다.
+
+## 실행 설정
+
+- 기본 local 프로필은 127.0.0.1의 임의 포트에서 시작하고 Windows 브라우저를 연다. 포트 고정은 LOCAL_PORT, 브라우저 생략은 BROWSER=false로 설정한다. 검수 기록은 사용자 홈의 `.geo-workbench/app.db`에 남는다. GIS_FOLDER에 지정한 폴더 바로 아래의 SHP와 GPKG만 읽는다.
+- SPRING_PROFILES_ACTIVE=web은 PORT, DB_URL(JDBC PostgreSQL), DB_USER, DB_PASSWORD, WEB_ORIGIN(HTTPS)을 사용한다. 국내 리전에서만 실제 데이터를 처리하고 해외 프록시를 경유하지 않는다. 운영용 DB에서 `src/main/resources/postgis.sql`을 먼저 실행한다. DB가 없으면 헬스체크는 503을 반환한다.
+- VWORLD_KEY는 환경변수로 지정한다. 요청별 X-VWorld-Key가 우선한다. 웹 POST 체험은 서버 프로세스의 접속 IP별 한국 시간 하루 20회다. 프록시를 쓰면 실제 접속자 IP를 전달하도록 신뢰 구간에서 구성한다. 재시작 시 초기화된다. 파일 20MB, 1회 1,000건을 적용한다. SENTRY_DSN 지정 시 원문 없는 오류 이벤트를 보낸다.
+- [geocoder.gimi9.com](https://geocoder.gimi9.com/)과 [gisman/geocoder-kr](https://github.com/gisman/geocoder-kr)을 참고했다. 별도 실행하는 geocoder-kr은 [CC BY-NC 4.0](https://github.com/gisman/geocoder-kr/blob/main/LICENSE)에 따라 저작자 표시와 비상업적 이용 조건을 지켜야 무료다. 상업적 사용은 제공자와 별도 협의한다. 서비스와 DB를 재배포하지 않는다.
+- GEOCODER_KR_URL은 국내 설치 주소로 지정한다. local 기본값은 http://127.0.0.1:4002 이며 web에서는 비어 있으면 브이월드를 사용한다. 사이드카 미응답이나 미일치 시 브이월드로 전환한다. 실제 주소 입력 전에 외부 조회 허용 여부를 확인한다.
+
+## API 사용
+
+기본 경로는 `/api`이다. GET 이외에는 JSON을 POST한다. 경위도는 경도, 위도 순서다.
+
+|경로|입력과 역할|
+|---|---|
+|GET /health, GET /tiles/{z}/{x}/{y}.pbf|DB SELECT 1, PostGIS geo_features의 parcels 레이어|
+|/geocode, /reverse|address와 type(ROAD 또는 PARCEL), 역조회는 lon과 lat|
+|/batch/read, /batch|multipart file(CSV 또는 XLSX)에서 행을 읽고 rows, column, type으로 처리한다. 실패 행은 properties.error를 확인한다.|
+|/convert|from, to, points 좌표 쌍 배열. 4326, 3857, 5186 지원|
+|/parcels|district 법정동 코드 10자리, lots 지번 목록, search가 참이면 형상도 요청|
+|/layer|layer, bbox 또는 geometry 또는 district|
+|/dissolve, /export|4326 GeoJSON features. 출력 시 format(csv, shp, gpkg), epsg 지정|
+|/snap|target, references 도형과 epsg, sync. postgis가 참이면 색인에서 0.5m 이내 기준 추가. 결과는 5186 단위|
+|GET /files, POST /files|목록 조회 후 file 이름으로 로컬 데이터 읽기|
+|/reviews, /feedback|검수 및 오답 신고 객체 저장|
+
+공간 통합 테스트는 초기화한 별도 로컬 PostGIS에 PG_TEST_URL, PGPASSWORD를 지정한다. 합성 도형 2개를 삽입하므로 운영 DB를 사용하지 않는다.
