@@ -44,3 +44,9 @@ DB_USER는 해당 로그인 역할, DB_PASSWORD는 서버 비밀 설정, DB_URL�
 ## 배포 이미지
 
 [컨테이너 워크플로](https://github.com/jsb3182/geo-workbench-backend/actions/workflows/container.yml)는 백엔드 소스 변경 시 격리된 빈 PostGIS에서 권한, 상태 조회, 검수 저장, 근접 경계 조회를 검사한다. 성공 시 `ghcr.io/jsb3182/geo-workbench-backend:<전체 커밋 SHA>`로 게시한다. 배포할 때 검증한 버전의 다이제스트를 지정한다. 패키지 읽기 권한이 필요한 경우 서버에 해당 패키지의 읽기 전용 권한을 부여한다. 이미지 자체에 DB 비밀값이나 공간 데이터는 없다.
+
+## 서버 검증
+
+- 시작 설정은 Application, JDBC 연결과 공간 조회는 Storage, 서울 날짜별 사용량은 Quota, 지도 범위 검증은 LayerQuery에서 관리한다. 좌표는 유한한 JSON 숫자 4개여야 하며 경도와 위도 범위를 지켜야 한다.
+- 일반 검사는 mvn -q test로 실행한다. 별도 로컬 PostgreSQL에 anon과 authenticated 역할을 만들고 postgis.sql을 두 번 적용한 후 PG_TEST_URL과 PGPASSWORD를 지정하면 PostgisTest까지 실행한다. 이 검사는 시험용 행을 삽입하므로 독립된 임시 DB를 사용한다.
+- 공개 통계지도와 챗봇의 교통 자료는 [배포 수집기](https://github.com/jsb3182/geo-workbench-infra/blob/main/scripts/traffic-db.mjs)에서 별도로 관리한다. Java 애플리케이션의 검수 DB에는 교통정보나 ITS 키를 넣지 않는다.

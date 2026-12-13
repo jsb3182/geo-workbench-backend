@@ -124,11 +124,7 @@ class Api {
             check(!area.isEmpty(),"해당 읍면동이 없습니다.");
             filter=read(area.get(0).path("geometry")).toText();
         } else {
-            check(box.isArray() && box.size()==4,"검색 범위를 선택하세요.");
-            double[] a=xy(4326,4326,box.get(0).asDouble(Double.NaN),box.get(1).asDouble(Double.NaN));
-            double[] b=xy(4326,4326,box.get(2).asDouble(Double.NaN),box.get(3).asDouble(Double.NaN));
-            check(a[0]<b[0] && a[1]<b[1],"검색 범위 오류");
-            filter="BOX("+a[0]+","+a[1]+","+b[0]+","+b[1]+")";
+            filter=LayerQuery.box(box);
         }
         return sources.layer(body.path("layer").asText(),filter,"",key(req),max);
     }
