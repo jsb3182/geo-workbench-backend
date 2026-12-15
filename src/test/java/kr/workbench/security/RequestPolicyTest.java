@@ -1,6 +1,8 @@
-package kr.workbench;
+package kr.workbench.security;
 
 import java.time.*;
+import kr.workbench.domain.LayerQuery;
+import kr.workbench.domain.Spatial;
 import java.util.concurrent.*;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -31,5 +33,12 @@ class RequestPolicyTest {
         assertEquals("BOX(126.0,37.0,127.0,38.0)",LayerQuery.box(Spatial.JSON.readTree("[126,37,127,38]")));
         for(var raw:new String[]{"[127,38,126,37]","[126,37,126,38]","[126,37,127]","[null,37,127,38]","[true,37,127,38]","[126,37,127,91]","[126,37,127,38,0]"})
             assertThrows(IllegalArgumentException.class,()->LayerQuery.box(Spatial.JSON.readTree(raw)));
+    }
+
+    @Test void 제한() {
+        var quota=new Quota();
+        for (int i=0;i<20;i++) assertTrue(quota.allow("127.0.0.1"));
+        assertFalse(quota.allow("127.0.0.1"));
+        assertTrue(quota.allow("127.0.0.2"));
     }
 }

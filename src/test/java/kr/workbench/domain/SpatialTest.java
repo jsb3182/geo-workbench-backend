@@ -1,4 +1,4 @@
-package kr.workbench;
+package kr.workbench.domain;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

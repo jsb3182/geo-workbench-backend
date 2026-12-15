@@ -1,7 +1,6 @@
 package kr.workbench;
 
 import org.junit.jupiter.api.*;
-import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +11,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.io.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-@SpringBootTest(properties={"spring.profiles.active=local","DB_URL=jdbc:sqlite:target/test.db","BROWSER=false"})
+@SpringBootTest(properties={"spring.profiles.active=local","DB_URL=jdbc:sqlite:target/test.db","BROWSER=false",
+    "SENTRY_DSN=","GEOCODER_KR_URL=http://127.0.0.1:1","LLM_URL=http://127.0.0.1:1/v1"})
 @AutoConfigureMockMvc
 class ApiTest {
     @Autowired MockMvc mvc;
@@ -40,10 +40,11 @@ class ApiTest {
                 .andExpect(jsonPath("$[0].주소").value("가상동 1"));
         }
     }
-    @Test void 제한() {
-        var quota=new Quota();
-        for (int i=0;i<20;i++) assertTrue(quota.allow("127.0.0.1"));
-        assertFalse(quota.allow("127.0.0.1"));
-        assertTrue(quota.allow("127.0.0.2"));
+
+    @Test void 로컬호스트와동일출처만허용한다() throws Exception {
+        mvc.perform(get("/api/health").with(request->{request.setServerName("foreign.invalid");return request;}))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/health").header("Origin","https://external.invalid"))
+            .andExpect(status().isForbidden());
     }
 }

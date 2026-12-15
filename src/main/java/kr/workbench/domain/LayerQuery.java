@@ -1,12 +1,12 @@
-package kr.workbench;
+package kr.workbench.domain;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import static kr.workbench.Spatial.check;
+import static kr.workbench.domain.Spatial.check;
 
-final class LayerQuery {
+public final class LayerQuery {
     private LayerQuery() {}
 
-    static String box(JsonNode bounds) {
+    public static String box(JsonNode bounds) {
         check(bounds.isArray() && bounds.size()==4,"검색 범위를 선택하세요.");
         for(var value:bounds)check(value.isNumber() && Double.isFinite(value.doubleValue()),"좌표를 확인하세요.");
         double west=bounds.get(0).doubleValue(), south=bounds.get(1).doubleValue();

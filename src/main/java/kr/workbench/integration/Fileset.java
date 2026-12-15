@@ -1,4 +1,4 @@
-package kr.workbench;
+package kr.workbench.integration;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
@@ -17,12 +17,12 @@ import org.geotools.feature.simple.*;
 import org.geotools.geopkg.*;
 import org.geotools.referencing.CRS;
 import org.locationtech.jts.geom.*;
-import static kr.workbench.Spatial.*;
+import static kr.workbench.domain.Spatial.*;
 
-final class Fileset {
+public final class Fileset {
     private static final Charset KOREAN = Charset.forName("MS949");
 
-    static List<Map<String,String>> rows(InputStream stream,boolean excel,int max) throws Exception {
+    public static List<Map<String,String>> rows(InputStream stream,boolean excel,int max) throws Exception {
         var result=new ArrayList<Map<String,String>>();
         if (excel) {
             try (var book=WorkbookFactory.create(stream)) {
@@ -53,7 +53,7 @@ final class Fileset {
         return result;
     }
 
-    static byte[] export(ArrayNode features,String format,int epsg) throws Exception {
+    public static byte[] export(ArrayNode features,String format,int epsg) throws Exception {
         check(!features.isEmpty() && Set.of("csv","gpkg","shp").contains(format),"데이터와 출력 형식을 확인하세요.");
         var columns=new LinkedHashSet<String>();
         var shapes=new ArrayList<Geometry>();
@@ -140,7 +140,7 @@ final class Fileset {
         return s.stripLeading().matches("(?s)^[=+@-].*") && !s.matches("-?[0-9.]+") ? "'"+s:s;
     }
 
-    static ArrayNode load(Path file) throws Exception {
+    public static ArrayNode load(Path file) throws Exception {
         var output=JSON.createArrayNode();
         if (file.toString().toLowerCase(Locale.ROOT).endsWith(".gpkg")) {
             try (var db=new GeoPackage(file.toFile())) {

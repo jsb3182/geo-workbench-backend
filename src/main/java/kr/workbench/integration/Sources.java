@@ -1,4 +1,4 @@
-package kr.workbench;
+package kr.workbench.integration;
 
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
@@ -8,19 +8,29 @@ import java.time.Duration;
 import java.util.*;
 import java.io.IOException;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static kr.workbench.Spatial.*;
+import static kr.workbench.domain.Spatial.*;
 
-interface GeocoderPort {
-    ObjectNode forward(String query, String type, String key) throws Exception;
-    ObjectNode reverse(double lon, double lat, String key) throws Exception;
-}
-
-final class Sources implements GeocoderPort {
+public final class Sources implements GeocoderPort {
     private final String sidecar, vworld;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     static final Set<String> LAYERS = Set.of("LP_PA_CBND_BUBUN","LT_C_UQ111","LT_C_UQ112","LT_C_UQ113",
         "LT_C_UQ114","LT_C_UD801","LT_C_SPBD","LT_C_ADSIDO_INFO","LT_C_ADSIGG_INFO","LT_C_ADEMD_INFO","LT_C_ADRI_INFO");
-    Sources(String sidecar, String vworld) { this.sidecar=sidecar; this.vworld=vworld; }
+    public Sources(String sidecar, String vworld) { this.sidecar=sidecar; this.vworld=vworld; }
+
+    public boolean sidecarAvailable() {
+        if (sidecar.isBlank()) return false;
+        try {
+            var url = URI.create(sidecar + "/").toURL();
+            if (!(url.openConnection() instanceof HttpURLConnection probe)) return false;
+            probe.setConnectTimeout(500);
+            probe.setReadTimeout(800);
+            probe.setInstanceFollowRedirects(false);
+            try { return probe.getResponseCode() == 200; }
+            finally { probe.disconnect(); }
+        } catch (IOException | IllegalArgumentException ignored) {
+            return false;
+        }
+    }
 
     private JsonNode get(String base,String endpoint,String... args) throws Exception {
         StringJoiner params=new StringJoiner("&");
@@ -87,7 +97,7 @@ final class Sources implements GeocoderPort {
         for(var r:rows) out.put(r.path("type").asText().toLowerCase(Locale.ROOT),r.path("text").asText());
         return out;
     }
-    ArrayNode layer(String layer,String geom,String attr,String key,int limit) throws Exception {
+    public ArrayNode layer(String layer,String geom,String attr,String key,int limit) throws Exception {
         check(LAYERS.contains(layer) && (!geom.isBlank() || !attr.isBlank()),"레이어와 검색 범위를 지정하세요.");
         var all=JSON.createArrayNode();
         for (int page=1;all.size()<limit;page++) {
