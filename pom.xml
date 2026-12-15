@@ -22,6 +22,21 @@
   </repositories>
   <dependencies>
     <dependency>
+      <groupId>org.egovframe.rte</groupId>
+      <artifactId>egovframe-rte-fdl-cmmn</artifactId>
+      <exclusions>
+        <!-- Spring Boot의 기본 SLF4J 구현 하나만 사용한다. -->
+        <exclusion>
+          <groupId>org.egovframe.rte</groupId>
+          <artifactId>egovframe-rte-fdl-logging</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-jdbc</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>

@@ -1,14 +1,14 @@
-package kr.workbench;
+package kr.workbench.domain;
 
 import java.util.*;
 import java.util.regex.Pattern;
 
-final class Parcels {
+public final class Parcels {
     private static final Pattern LOT = Pattern.compile(
         "^(?:(?!산\\s)[가-힣]+\\s+)*(?:(산)?\\s*(\\d{1,4})(?:-(\\d{1,4}))?|-(\\d{1,4}))(?:~+(\\d{1,4}))?"
         + "(?:번지)?(?:\\s+(?!산(?:\\s|\\d|$))[가-힣A-Za-z(（\\[][^~]*)?$");
 
-    static List<String> parse(String district, String text, int limit) {
+    public static List<String> parse(String district, String text, int limit) {
         if (!district.matches("[0-9]{10}")) throw new IllegalArgumentException("법정동 코드 10자리가 필요합니다.");
         var ids = new LinkedHashSet<String>();
         int main = 0, kind = 1, count = 0;

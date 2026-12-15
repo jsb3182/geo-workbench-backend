@@ -1,4 +1,4 @@
-package kr.workbench;
+package kr.workbench.domain;
 
 import com.fasterxml.jackson.databind.*;
 import java.util.*;
@@ -9,12 +9,12 @@ import org.locationtech.jts.index.strtree.STRtree;
 import org.locationtech.jts.operation.overlay.snap.GeometrySnapper;
 import org.locationtech.jts.io.geojson.*;
 
-final class Spatial {
-    static final ObjectMapper JSON = new ObjectMapper();
-    static void check(boolean ok, String message) {
+public final class Spatial {
+    public static final ObjectMapper JSON = new ObjectMapper();
+    public static void check(boolean ok, String message) {
         if (!ok) throw new IllegalArgumentException(message);
     }
-    static Geometry read(JsonNode node) {
+    public static Geometry read(JsonNode node) {
         try {
             Geometry g = new GeoJsonReader().read(node.toString());
             check(g != null && !g.isEmpty() && g.isValid(),"도형 오류");
@@ -23,14 +23,14 @@ final class Spatial {
         } catch (Exception e) { throw new IllegalArgumentException("유효한 GeoJSON 도형이 필요합니다."); }
     }
 
-    static JsonNode json(Geometry g) {
+    public static JsonNode json(Geometry g) {
         var writer = new GeoJsonWriter(10);
         writer.setEncodeCRS(false);
         try { return JSON.readTree(writer.write(g)); }
         catch (Exception e) { throw new IllegalArgumentException("도형 변환 실패"); }
     }
 
-    static Geometry project(Geometry g, int from, int to) throws Exception {
+    public static Geometry project(Geometry g, int from, int to) throws Exception {
         check(Set.of(4326,5186,3857).containsAll(List.of(from,to)),"지원하지 않는 좌표계입니다.");
         if (from == 4326) check(new Envelope(-180,180,-90,90).contains(g.getEnvelopeInternal()),"경위도 범위 오류");
         var out = from == to ? g.copy() : JTS.transform(g, CRS.findMathTransform(
@@ -38,19 +38,19 @@ final class Spatial {
         out.setSRID(to);
         return out;
     }
-    static double[] xy(int from, int to, double x, double y) throws Exception {
+    public static double[] xy(int from, int to, double x, double y) throws Exception {
         check(Double.isFinite(x) && Double.isFinite(y),"좌표를 확인하세요.");
         var p = project(new GeometryFactory().createPoint(new Coordinate(x,y)),from,to).getCoordinate();
         check(Double.isFinite(p.x) && Double.isFinite(p.y),"좌표 범위를 확인하세요.");
         return new double[]{p.x,p.y};
     }
 
-    record Issue(String type, double distance, double area, JsonNode geometry) {}
-    record Result(double beforeArea, double afterArea, int vertexDiff, double matchPercent,
+    public record Issue(String type, double distance, double area, JsonNode geometry) {}
+    public record Result(double beforeArea, double afterArea, int vertexDiff, double matchPercent,
                   JsonNode before, JsonNode after, List<Issue> issues, List<JsonNode> references) {}
 
     // 입력은 미터 단위 EPSG:5186이다. 기준선과 선택 도형 모두 복사본에서만 편집한다.
-    static Result snap(Geometry target, List<Geometry> refs, boolean sync) {
+    public static Result snap(Geometry target, List<Geometry> refs, boolean sync) {
         var index = new STRtree();
         for (var ref : refs) index.insert(ref.getEnvelopeInternal(),ref);
         return inspect(target,index,sync);

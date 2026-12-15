@@ -1,8 +1,12 @@
-package kr.workbench;
+package kr.workbench.integration;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static kr.workbench.Spatial.JSON;
+import static kr.workbench.domain.Spatial.JSON;
 import java.net.*;
+import kr.workbench.config.WorkbenchSettings;
+import kr.workbench.service.AddressService;
+import kr.workbench.service.FileService;
+import org.springframework.mock.env.MockEnvironment;
 import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -65,6 +69,30 @@ class IntegrationTest {
         var road = sources.forward("실패 가상로 1","ROAD","test");
         assertEquals("1234567890",road.path("legalCode").asText());
         assertFalse(road.has("pnu"));
+    }
+
+    @Test void 배치조회는성공과실패를행마다표시한다() throws Exception {
+        var service = new AddressService(sources, sources, new WorkbenchSettings(new MockEnvironment()));
+        var result = service.batch(JSON.readTree("""
+            {"column":"위치","rows":[{"위치":"가상동","분류":"예시"},{"위치":""}]}
+            """), "");
+        assertEquals(2, result.size());
+        assertEquals("예시", result.at("/0/properties/분류").asText());
+        assertEquals(127, result.at("/0/geometry/coordinates/0").asDouble());
+        assertTrue(result.at("/1/properties/error").isTextual());
+        assertEquals(1, requests);
+    }
+
+    @Test void 로컬폴더바깥과다른확장자를거부한다() throws Exception {
+        var env = new MockEnvironment().withProperty("GIS_FOLDER", temp.toString());
+        env.setActiveProfiles("local");
+        var files = new FileService(new WorkbenchSettings(env));
+        Files.createFile(temp.resolve("visible.shp"));
+        Files.createFile(temp.resolve("other.txt"));
+        Files.createDirectory(temp.resolve("nested.gpkg"));
+        assertEquals(List.of("visible.shp"), files.files());
+        assertThrows(IllegalArgumentException.class, () -> files.load("../visible.shp"));
+        assertThrows(IllegalArgumentException.class, () -> files.load("other.txt"));
     }
 
     @Test void 페이징과파일출력() throws Exception {

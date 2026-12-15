@@ -1,6 +1,8 @@
-package kr.workbench;
+package kr.workbench.repository;
 
 import org.junit.jupiter.api.Test;
+import kr.workbench.domain.Spatial;
+import kr.workbench.config.DatabaseConfiguration;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.mock.env.MockEnvironment;
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,10 +11,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class PostgisTest {
     @Test
     void 공간조회와타일() throws Exception {
-        var db=new Storage(new MockEnvironment().withProperty("DB_URL",System.getenv("PG_TEST_URL"))
+        var source=new DatabaseConfiguration().dataSource(new MockEnvironment().withProperty("DB_URL",System.getenv("PG_TEST_URL"))
             .withProperty("DB_USER","postgres").withProperty("DB_PASSWORD",System.getenv("PGPASSWORD")));
+        var db=new SpatialRepository(source);
         assertTrue(db.health());
-        try(var c=db.open();var s=c.createStatement()) {
+        try(var c=source.getConnection();var s=c.createStatement()) {
             s.execute("INSERT INTO geo_features(geom) VALUES(ST_MakeEnvelope(200010.03,600000,200020,600010,5186)),(ST_MakeEnvelope(201000,600000,201020,600020,5186))");
         }
         var target=new org.locationtech.jts.io.WKTReader().read("POLYGON((200000 600000,200010 600000,200010 600010,200000 600010,200000 600000))");
@@ -26,7 +29,7 @@ class PostgisTest {
     @Test void 앱권한과행보안() throws Exception {
         var admin=new MockEnvironment().withProperty("DB_URL",System.getenv("PG_TEST_URL"))
             .withProperty("DB_USER","postgres").withProperty("DB_PASSWORD",System.getenv("PGPASSWORD"));
-        try (var c=new Storage(admin).open();var s=c.createStatement()) {
+        try (var c=new DatabaseConfiguration().dataSource(admin).getConnection();var s=c.createStatement()) {
             for (String table: new String[]{"geo_features","geo_events"}) {
                 try (var rs=s.executeQuery("SELECT relrowsecurity FROM pg_class WHERE oid='public."+table+"'::regclass")) {
                     assertTrue(rs.next() && rs.getBoolean(1),table+" 행 보안 필요");
