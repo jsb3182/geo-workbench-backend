@@ -14,7 +14,8 @@ public final class Sources implements GeocoderPort {
     private final String sidecar, vworld;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     static final Set<String> LAYERS = Set.of("LP_PA_CBND_BUBUN","LT_C_UQ111","LT_C_UQ112","LT_C_UQ113",
-        "LT_C_UQ114","LT_C_UD801","LT_C_SPBD","LT_C_ADSIDO_INFO","LT_C_ADSIGG_INFO","LT_C_ADEMD_INFO","LT_C_ADRI_INFO");
+        "LT_C_UQ114","LT_C_UPISUQ161","LT_C_UD801","LT_C_SPBD",
+        "LT_C_ADSIDO_INFO","LT_C_ADSIGG_INFO","LT_C_ADEMD_INFO","LT_C_ADRI_INFO");
     public Sources(String sidecar, String vworld) { this.sidecar=sidecar; this.vworld=vworld; }
 
     public boolean sidecarAvailable() {

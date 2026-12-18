@@ -21,6 +21,7 @@ class IntegrationTest {
     private HttpServer server;
     private Sources sources;
     private int requests;
+    private volatile String layerQuery;
     @BeforeEach void 준비() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         var url = "http://127.0.0.1:"+server.getAddress().getPort();
@@ -28,6 +29,7 @@ class IntegrationTest {
         server.createContext("/", e -> {
             String path = e.getRequestURI().getPath();
             String query = URLDecoder.decode(e.getRequestURI().getQuery(),StandardCharsets.UTF_8);
+            if (path.equals("/req/data")) layerQuery = query;
             String body = switch(path) {
                 case "/geocode" -> query.contains("실패") ? "{}" :
                     """
@@ -93,6 +95,18 @@ class IntegrationTest {
         assertEquals(List.of("visible.shp"), files.files());
         assertThrows(IllegalArgumentException.class, () -> files.load("../visible.shp"));
         assertThrows(IllegalArgumentException.class, () -> files.load("other.txt"));
+    }
+
+    @Test void 지구단위계획과개발제한구역은서로다른레이어로조회한다() throws Exception {
+        String box = "BOX(126,37,128,39)";
+        for (String layer : List.of("LT_C_UPISUQ161", "LT_C_UD801")) {
+            assertEquals(1, sources.layer(layer, box, "", "test", 1).size());
+            var params = Arrays.asList(layerQuery.split("&"));
+            assertTrue(params.contains("data=" + layer));
+            assertTrue(params.contains("geomFilter=" + box));
+        }
+        assertThrows(IllegalArgumentException.class, () -> sources.layer("LT_C_UNKNOWN", box, "", "test", 1));
+        assertEquals(2, requests);
     }
 
     @Test void 페이징과파일출력() throws Exception {
