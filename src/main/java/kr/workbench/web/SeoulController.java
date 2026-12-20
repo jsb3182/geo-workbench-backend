@@ -3,10 +3,11 @@ package kr.workbench.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
+import java.util.List;
+import kr.workbench.repository.SeoulBuildingRepository;
+import kr.workbench.service.SeoulBuildingService;
+import kr.workbench.service.impl.SeoulBuildingServiceImpl;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -17,14 +18,17 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @Profile("local")
 class SeoulController {
-    static final String SHA="be86e255505eccb5599eac82eb92adb21751a5b6491e1e2ebebf0c1b90c94f35";
-    private final Path folder;
-    private final ObjectMapper mapper;
+    static final String SHA=SeoulBuildingRepository.SHA;
+    private final SeoulBuildingService service;
 
-    SeoulController(ObjectMapper mapper,
-            @Value("${geo.seoul:E:/geo_ai_data/datasets/vworld/18-seoul-20261209/grid-v1}") String folder) {
-        this.mapper=mapper;
-        this.folder=Path.of(folder);
+    @Autowired
+    SeoulController(SeoulBuildingService service) {
+        this.service=service;
+    }
+
+    // 기존 독립 시험에서도 동일한 서비스와 색인 검사를 거친다.
+    SeoulController(ObjectMapper mapper,String folder) {
+        this(new SeoulBuildingServiceImpl(new SeoulBuildingRepository(mapper,folder)));
     }
 
     record Center(double east, double north) {}
@@ -34,39 +38,16 @@ class SeoulController {
     ResponseEntity<List<JsonNode>> buildings(@RequestBody Center center) {
         try {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(read(center.east(),center.north()));
+        } catch (SeoulBuildingService.TooManyBuildings e) {
+            throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(BAD_REQUEST);
         } catch (IOException e) {
             throw new ResponseStatusException(SERVICE_UNAVAILABLE);
         }
     }
 
     List<JsonNode> read(double east,double north) throws IOException {
-        if (!(east>=170000 && east<=230000 && north>=530000 && north<=585000))
-            throw new ResponseStatusException(BAD_REQUEST);
-        JsonNode meta=mapper.readTree(folder.resolve("index.jsonl").toFile());
-        if (meta==null || !SHA.equals(meta.path("sha256").asText()) || meta.path("records").asInt()!=695789)
-            throw new IOException();
-        Map<Integer, JsonNode> result=new LinkedHashMap<>();
-        int bytes=0;
-        for (int x=(int)(east-160)/2000; x<=(int)(east+160)/2000; x++) {
-            for (int y=(int)(north-160)/2000; y<=(int)(north+160)/2000; y++) {
-                Path file=folder.resolve(x+"-"+y+".jsonl");
-                if (Files.notExists(file)) continue;
-                if (!Files.isRegularFile(file) || Files.isSymbolicLink(file) || Files.size(file)>32000000) throw new IOException();
-                try (var source=Files.newBufferedReader(file)) {
-                    for(String line; (line=source.readLine())!=null; ) {
-                        if(line.length()>160000) throw new IOException();
-                        JsonNode row=mapper.readTree(line);
-                        if(row==null || !row.isArray() || row.size()!=5 || !row.get(0).isInt() ||
-                           row.get(1).size()!=4 || !row.get(4).isArray()) throw new IOException();
-                        JsonNode box=row.get(1);
-                        if (box.get(0).asDouble()>east+160 || box.get(2).asDouble()<east-160 ||
-                            box.get(1).asDouble()>north+160 || box.get(3).asDouble()<north-160) continue;
-                        if(result.putIfAbsent(row.get(0).intValue(),row)==null) bytes+=line.length();
-                        if(result.size()>1500 || bytes>3000000) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
-                    }
-                }
-            }
-        }
-        return List.copyOf(result.values());
+        return service.read(east,north);
     }
 }
