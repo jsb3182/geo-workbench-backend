@@ -32,6 +32,9 @@ class SeoulResponseTest {
                 () -> c.buildings(at)).getStatusCode());
         }
         Files.writeString(tile,ok);
+        Files.writeString(meta,index.replace("{","{\"records\":0,"));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE,assertThrows(ResponseStatusException.class,
+            () -> c.buildings(at)).getStatusCode());
         Files.writeString(meta,index+" ".repeat(8192));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,assertThrows(ResponseStatusException.class,
             () -> c.buildings(at)).getStatusCode());

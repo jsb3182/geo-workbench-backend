@@ -20,7 +20,8 @@ public class SeoulBuildingRepository {
 
     public SeoulBuildingRepository(ObjectMapper mapper,
             @Value("${geo.seoul:E:/geo_ai_data/datasets/vworld/18-seoul-20261209/grid-v1}") String folder) {
-        this.reader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.reader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
         this.folder = Path.of(folder);
     }
 
