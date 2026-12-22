@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: 이미지 빌드와 단위 테스트
         run: |
-          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          docker build --build-arg BUILD_REVISION="$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
       - name: 독립된 PostGIS와 웹 프로필 검사
         run: |
@@ -49,11 +49,17 @@ jobs:
           db -c "CREATE ROLE geo_test LOGIN PASSWORD '$DB_PASSWORD' IN ROLE geo_workbench_api;"
           db -c "INSERT INTO public.geo_features(geom) VALUES (ST_MakeEnvelope(200010.03,600000,200020,600010,5186));"
           db -c "SELECT 1 / (NOT has_table_privilege('anon','public.geo_features','SELECT') AND NOT has_table_privilege('authenticated','public.geo_events','SELECT'))::int;"
-          docker run -d --name api --network verify -e DB_PASSWORD -e DB_USER=geo_test \
+          origin=https://geo-workbench-33r.pages.dev
+          docker run -d --name api --network verify -e DB_PASSWORD -e DB_USER=geo_test -e WEB_ORIGIN="$origin" \
             -e DB_URL=jdbc:postgresql://spatial:5432/postgres "$IMAGE:$GITHUB_SHA"
           call_api() { docker run --rm --network verify curlimages/curl:8.12.1 -fsS --max-time 15 "$@"; }
           docker pull -q curlimages/curl:8.12.1
-          call_api --retry 10 --retry-connrefused --retry-delay 2 http://api:8080/api/health | jq -e '.database and .profile=="web"'
+          call_api --retry 10 --retry-connrefused --retry-delay 2 http://api:8080/api/health | jq -e --arg sha "$GITHUB_SHA" '.database == true and .profile=="web" and .sidecar == false and .revision == $sha'
+          call_api -i -X OPTIONS -H "Origin: $origin" -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: content-type" http://api:8080/api/convert | tr -d '\r' | grep -Fxi "Access-Control-Allow-Origin: $origin"
+          call_api -H "Origin: $origin" -H 'Content-Type: application/json' \
+            -d '{"from":4326,"to":5186,"points":[[127,38]]}' http://api:8080/api/convert | \
+            jq -e 'length==1 and ((.[0][0]-200000)|fabs)<0.01 and ((.[0][1]-600000)|fabs)<0.01'
           call_api -H 'Content-Type: application/json' -d '{"message":"test"}' http://api:8080/api/reviews | jq -e '.id | length == 36'
           call_api -H 'Content-Type: application/json' \
             -d '{"target":{"type":"Polygon","coordinates":[[[200000,600000],[200010,600000],[200010,600010],[200000,600010],[200000,600000]]]},"postgis":true}' \

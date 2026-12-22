@@ -29,6 +29,10 @@ public class SpatialService {
     }
 
     public Map<String, Object> health() throws SQLException {
+        if (!settings.revision().isEmpty()) {
+            return Map.of("database", repository.health(), "profile", "web", "sidecar", false,
+                "revision", settings.revision());
+        }
         boolean sidecar = settings.local() && sources.sidecarAvailable();
         return Map.of("database", repository.health(), "profile", settings.local() ? "local" : "web", "sidecar", sidecar);
     }
