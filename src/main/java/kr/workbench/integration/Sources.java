@@ -37,7 +37,8 @@ public final class Sources implements GeocoderPort {
         StringJoiner params=new StringJoiner("&");
         for (int i=0;i<args.length;i+=2) params.add(args[i]+"="+URLEncoder.encode(args[i+1],UTF_8));
         var request=HttpRequest.newBuilder(URI.create(base+endpoint+"?"+params)).timeout(Duration.ofSeconds(12)).build();
-        var reply=http.send(request,HttpResponse.BodyHandlers.ofString(UTF_8));
+        int limit="/req/data".equals(endpoint) ? LimitedBody.LAYER_JSON : LimitedBody.SMALL_JSON;
+        var reply=http.send(request,info -> new LimitedBody(limit));
         if (reply.statusCode()!=200) throw new IOException("공간정보 서비스 통신 실패");
         return JSON.readTree(reply.body());
     }
@@ -63,12 +64,12 @@ public final class Sources implements GeocoderPort {
             .put("adminCode",admin).put("lon",x).put("lat",y).put("x",xy[0]).put("y",xy[1]);
     }
     public ObjectNode forward(String q,String type,String key) throws Exception {
-        q=q.trim().replaceAll("\\s+"," ");
+        q=GeocoderPort.normalizeAddress(q);
         check(!q.isEmpty() && q.length()<=300 && Set.of("ROAD","PARCEL").contains(type),"주소와 유형을 확인하세요.");
         var hit=local("/geocode","q",q).path("results").path(0);
         if (hit.path("success").asBoolean() && hit.hasNonNull("x_axis") && hit.hasNonNull("y_axis"))
             return point("geocoder-kr",hit.path("address").asText(q),hit.path("lc").asText(),hit.path("hc").asText(),
-                hit.path("x_axis").asDouble(),hit.path("y_axis").asDouble());
+                hit.path("x_axis").asDouble(Double.NaN),hit.path("y_axis").asDouble(Double.NaN));
         var rsp=remote(key,"/req/address","service","address","request","getcoord","version","2.0",
             "address",q,"type",type,"refine","true","crs","EPSG:4326");
         var p=rsp.path("result").path("point");
