@@ -45,7 +45,7 @@ public final class ModelClient {
             .timeout(Duration.ofSeconds(150)).header("Content-Type","application/json");
         if (!token.isBlank()) builder.header("Authorization","Bearer "+token);
         var response=http.send(builder.POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build(),
-            HttpResponse.BodyHandlers.ofString());
+            info -> new LimitedBody(LimitedBody.SMALL_JSON));
         if (response.statusCode()==200) {
             var answer=JSON.readTree(response.body()).at("/choices/0/message/content").asText("")
                 .replaceAll("(?s)<think>.*?</think>","").trim();
