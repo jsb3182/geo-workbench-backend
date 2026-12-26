@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 import kr.workbench.config.WorkbenchSettings;
 import kr.workbench.domain.LayerQuery;
@@ -38,13 +39,22 @@ public class AddressService {
         var rows=body.path("rows");
         var result=JSON.createArrayNode();
         check(rows.isArray() && rows.size()<=max,"배치 행 수를 확인하세요.");
+        for (var row:rows) check(row.isObject(),"주소 행 형식을 확인하세요.");
+        String column=body.path("column").asText();
+        String type=body.path("type").asText("ROAD");
+        // 한 요청 안에서 성공한 결과만 재사용한다. 다음 행에서 일시적인 통신 실패는 다시 조회한다.
+        var resolved=new HashMap<String,ObjectNode>();
         for (var row:rows) {
             var point=result.addObject().put("type","Feature");
-            check(row instanceof ObjectNode,"주소 행 형식을 확인하세요.");
-            var tags=(ObjectNode)row;
-            point.set("properties",tags);
+            var tags=point.putObject("properties");
+            tags.setAll((ObjectNode)row);
+            String address=GeocoderPort.normalizeAddress(row.path(column).asText());
             try {
-                var location=geocoder.forward(row.path(body.path("column").asText()).asText(),body.path("type").asText("ROAD"),key);
+                var location=resolved.get(address);
+                if (location==null) {
+                    location=geocoder.forward(address,type,key);
+                    if (resolved.size()<1000) resolved.put(address,location);
+                }
                 tags.setAll(location);
                 point.putObject("geometry").put("type","Point").putArray("coordinates")
                     .add(location.get("lon")).add(location.get("lat"));

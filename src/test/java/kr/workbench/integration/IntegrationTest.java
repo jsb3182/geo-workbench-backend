@@ -73,6 +73,55 @@ class IntegrationTest {
         assertFalse(road.has("pnu"));
     }
 
+    @Test void 같은배치의성공한주소만재사용하고행과원본을보존한다() throws Exception {
+        var service = new AddressService(sources, sources, new WorkbenchSettings(new MockEnvironment()));
+        var body = JSON.createObjectNode().put("column","위치");
+        var rows = body.putArray("rows");
+        for (int i=0;i<1000;i++) rows.addObject().put("행",i).put("위치",i%2==0?"가상로 1":"  가상로   1 ");
+        var saved = body.deepCopy();
+        var result = service.batch(body,"");
+        assertEquals(1,requests);
+        assertEquals(1000,result.size());
+        for (int i=0;i<result.size();i++) {
+            assertEquals(i,result.get(i).path("properties").path("행").asInt());
+            assertEquals(127,result.get(i).at("/geometry/coordinates/0").asInt());
+        }
+        assertEquals(saved,body);
+        service.batch(body.put("type","PARCEL"),"");
+        assertEquals(2,requests);
+    }
+
+    @Test void 잘못된배치구조는주소조회전에거절한다() throws Exception {
+        var service = new AddressService(sources, sources, new WorkbenchSettings(new MockEnvironment()));
+        var body = JSON.readTree("""
+            {"column":"위치","rows":[{"위치":"가상동"},null]}
+            """);
+        assertThrows(IllegalArgumentException.class,()->service.batch(body,""));
+        assertEquals(0,requests);
+    }
+
+    @Test void 배치의통신오류는저장하지않고다음행에서재시도한다() throws Exception {
+        var client = new GeocoderPort() {
+            int count;
+            public com.fasterxml.jackson.databind.node.ObjectNode forward(String q,String type,String key) throws IOException {
+                if (++count==1) throw new IOException("외부 예외 원문");
+                return JSON.createObjectNode().put("lon",127).put("lat",38);
+            }
+            public com.fasterxml.jackson.databind.node.ObjectNode reverse(double x,double y,String key) {
+                throw new AssertionError();
+            }
+        };
+        var service = new AddressService(client, sources, new WorkbenchSettings(new MockEnvironment()));
+        var rows = JSON.readTree("""
+            {"column":"위치","rows":[{"위치":"가상동"},{"위치":"가상동"},{"위치":"가상동"},{"위치":"가상리"}]}
+            """);
+        var result = service.batch(rows,"");
+        assertEquals(3,client.count);
+        assertEquals("조회 실패",result.get(0).at("/properties/error").asText());
+        assertEquals(127,result.get(1).at("/geometry/coordinates/0").asInt());
+        assertFalse(result.get(2).path("properties").has("error"));
+    }
+
     @Test void 배치조회는성공과실패를행마다표시한다() throws Exception {
         var service = new AddressService(sources, sources, new WorkbenchSettings(new MockEnvironment()));
         var result = service.batch(JSON.readTree("""

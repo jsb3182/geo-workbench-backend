@@ -63,7 +63,7 @@ public final class Sources implements GeocoderPort {
             .put("adminCode",admin).put("lon",x).put("lat",y).put("x",xy[0]).put("y",xy[1]);
     }
     public ObjectNode forward(String q,String type,String key) throws Exception {
-        q=q.trim().replaceAll("\\s+"," ");
+        q=GeocoderPort.normalizeAddress(q);
         check(!q.isEmpty() && q.length()<=300 && Set.of("ROAD","PARCEL").contains(type),"주소와 유형을 확인하세요.");
         var hit=local("/geocode","q",q).path("results").path(0);
         if (hit.path("success").asBoolean() && hit.hasNonNull("x_axis") && hit.hasNonNull("y_axis"))
